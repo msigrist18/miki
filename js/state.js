@@ -3,6 +3,7 @@
 import * as db from './db.js';
 import { DEFAULT_SETTINGS, buildCtx } from './model.js';
 import { todayISO } from './format.js';
+import { normName, DEFAULT_INCREMENT } from './progress.js';
 
 export const S = {
   settings: { ...DEFAULT_SETTINGS },
@@ -12,6 +13,7 @@ export const S = {
   sessions: [],
   weights: [],
   weeks: [],
+  exinfo: [], // Maschinen-Einstellungen und Gewichtsschritt pro Übung
   draft: null, // laufendes Training
   tab: 'heute',
   heuteDate: null, // ausgewählter Tag im Heute-Tab (null = heute)
@@ -32,13 +34,13 @@ export function today() {
 }
 
 export async function load() {
-  const [settings, habits, days, workouts, sessions, weights, weeks] = await Promise.all([
-    db.loadSettings(), db.getAll('habits'), db.getAll('days'), db.getAll('workouts'), db.getAll('sessions'), db.getAll('weights'), db.getAll('weeks'),
+  const [settings, habits, days, workouts, sessions, weights, weeks, exinfo] = await Promise.all([
+    db.loadSettings(), db.getAll('habits'), db.getAll('days'), db.getAll('workouts'), db.getAll('sessions'), db.getAll('weights'), db.getAll('weeks'), db.getAll('exinfo'),
   ]);
   S.draft = settings.draft || null;
   delete settings.draft;
   S.settings = { ...DEFAULT_SETTINGS, ...settings };
-  Object.assign(S, { habits, days, workouts, sessions, weights, weeks });
+  Object.assign(S, { habits, days, workouts, sessions, weights, weeks, exinfo });
   S.loaded = true;
 }
 
@@ -56,7 +58,7 @@ export function isSetUp() {
 
 // ---------- Speichern ----------
 
-const KEY = { days: 'date', weights: 'date', weeks: 'week' };
+const KEY = { days: 'date', weights: 'date', weeks: 'week', exinfo: 'key' };
 
 function upsertLocal(store, value) {
   const k = KEY[store] || 'id';
@@ -98,4 +100,17 @@ export function getDay(date) {
 export async function saveDay(day) {
   day.updatedAt = new Date().toISOString();
   await save('days', day);
+}
+
+// ---------- Übungs-Infos (Maschinen-Einstellungen, Gewichtsschritt) ----------
+
+
+export function exInfo(name) {
+  const key = normName(name);
+  return S.exinfo.find((x) => x.key === key) || { key, name, settings: '', increment: DEFAULT_INCREMENT };
+}
+
+export async function saveExInfo(name, patch) {
+  const cur = exInfo(name);
+  await save('exinfo', { ...cur, name: cur.name || name, ...patch, updatedAt: new Date().toISOString() });
 }

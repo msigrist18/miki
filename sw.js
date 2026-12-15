@@ -3,7 +3,7 @@
 // WICHTIG: Bei jeder neuen Version VERSION erhöhen (gleich wie VERSION in js/views/woche.js),
 // und jede neue Datei in ASSETS eintragen. Sonst bekommt das iPhone die neue Version nicht.
 
-const VERSION = 'miki-v1.0.0';
+const VERSION = 'miki-v1.1.0';
 const ASSETS = [
   './',
   './index.html',
@@ -16,6 +16,8 @@ const ASSETS = [
   './js/format.js',
   './js/ui.js',
   './js/chart.js',
+  './js/progress.js',
+  './js/plan.js',
   './js/backup.js',
   './js/ics.js',
   './js/views/heute.js',

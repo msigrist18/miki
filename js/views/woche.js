@@ -8,7 +8,7 @@ import { esc, fmtRange, weekStart, addDays, daysBetween, WD_SHORT, pct, uid } fr
 import { encryptPayload, decryptFile, inspectFile, backupFileName, deliverFile } from '../backup.js';
 import { openReminders } from '../ics.js';
 
-export const VERSION = '1.0.0';
+export const VERSION = '1.1.0';
 
 function curWs() {
   return S.weekStart || weekStart(today());
@@ -146,13 +146,13 @@ function habitEditHtml(h) {
 
 async function exportPayload() {
   const settings = { ...S.settings };
-  return { exportedAt: new Date().toISOString(), version: VERSION, settings, habits: S.habits, days: S.days, workouts: S.workouts, sessions: S.sessions, weights: S.weights, weeks: S.weeks };
+  return { exportedAt: new Date().toISOString(), version: VERSION, settings, habits: S.habits, days: S.days, workouts: S.workouts, sessions: S.sessions, weights: S.weights, weeks: S.weeks, exinfo: S.exinfo };
 }
 
 async function importPayload(p) {
   const ops = db.STORES.map((s) => ({ store: s, type: 'clear' }));
   for (const [k, v] of Object.entries(p.settings || {})) if (k !== 'draft') ops.push({ store: 'settings', type: 'put', value: { key: k, value: v } });
-  for (const store of ['habits', 'days', 'workouts', 'sessions', 'weights', 'weeks']) {
+  for (const store of ['habits', 'days', 'workouts', 'sessions', 'weights', 'weeks', 'exinfo']) {
     for (const v of p[store] || []) ops.push({ store, type: 'put', value: v });
   }
   await db.batch(ops);

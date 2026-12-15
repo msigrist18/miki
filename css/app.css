@@ -400,3 +400,47 @@ textarea.report { min-height: 340px; font-family: ui-monospace, Menlo, monospace
 .rules li { background: var(--card); border-radius: 16px; padding: 12px 14px; color: var(--muted); }
 .rules b { color: var(--text); display: block; }
 .steps { padding-left: 22px; line-height: 1.8; }
+
+/* ---------- v1.1: Training ---------- */
+.today-unit { margin-bottom: 12px; }
+.today-unit .tu-label { font-size: 13px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: .05em; }
+.today-unit.done .tu-label { color: var(--ok); }
+.today-unit .tu-name { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; display: flex; align-items: center; gap: 8px; }
+.today-unit .tu-name svg { width: 26px; height: 26px; color: var(--ok); }
+.today-unit .tu-sub { font-size: 14px; color: var(--muted); margin-top: 2px; }
+.btnrow.tight { margin: 4px 0 14px; }
+.btnrow .btn svg { width: 16px; height: 16px; }
+.hero-row.sm .big { font-size: 34px; }
+.hero-row.sm .big .of { font-size: 18px; }
+.chip.ok { background: var(--ok-soft); color: var(--ok); }
+.exnote { font-size: 13px; color: var(--mini); margin-top: 2px; }
+.exset { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; color: var(--muted); }
+.exset span { font-size: 16px; }
+.input.xs { min-height: 36px; padding: 6px 10px; font-size: 15px; background: var(--card-2) !important; }
+.exlast b { color: var(--text); font-weight: 600; }
+.sug { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 14px; font-weight: 600; margin: 6px 0 2px; padding: 8px 10px; border-radius: 12px; background: var(--card-2); }
+.sug-hoch { background: var(--ok-soft); color: var(--ok); }
+.sug-mehr, .sug-halten { color: var(--text); }
+.sug-neu, .sug-info { color: var(--muted); font-weight: 500; }
+.group-label { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--accent); margin: -2px 0 8px; }
+.exblock.grouped { border-left: 3px solid var(--accent-soft); }
+.daypick { display: flex; gap: 6px; flex-wrap: wrap; }
+.daypick label { position: relative; }
+.daypick input { position: absolute; opacity: 0; pointer-events: none; }
+.daypick span { display: inline-flex; width: 42px; height: 38px; align-items: center; justify-content: center; border-radius: 12px; background: var(--card); color: var(--muted); font-weight: 700; cursor: pointer; }
+.daypick input:checked + span { background: var(--text); color: #000; }
+.wkex-row label.grow { flex: 1; }
+.input.sm.wide { width: 100%; text-align: left; }
+.wkex .mt { margin-top: 8px; }
+.wkex-btns { justify-content: flex-end; margin-top: 8px; padding-bottom: 0; }
+.minick { flex-direction: row !important; align-items: center; gap: 6px !important; padding-bottom: 10px; font-size: 14px !important; color: var(--text) !important; }
+.minick input { width: 20px; height: 20px; accent-color: var(--mini); }
+.ch-dot2 { fill: var(--text); }
+.ch-pr { fill: var(--ok); stroke: var(--bg); stroke-width: 2; }
+.empty.small { font-size: 14px; padding: 18px 16px; }
+.card.bag { border: 1.5px solid var(--accent-soft); }
+.card.bag.done { border-color: var(--ok-soft); }
+.pad0 { padding: 0 0 8px; }
+.hrow.train-today .hname { font-size: 19px; }
+.hrow.train-today .tick { color: var(--accent); border-color: var(--accent); }
+.hrow div.hmain { cursor: default; }

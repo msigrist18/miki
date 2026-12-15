@@ -3,6 +3,7 @@
 import { S, hooks, load, today, saveSettings, save } from './state.js';
 import { $, ICON, closeSheet, toast } from './ui.js';
 import { defaultHabits } from './model.js';
+import { PLAN_VERSION, defaultWorkouts } from './plan.js';
 import { esc } from './format.js';
 import * as heute from './views/heute.js';
 import * as training from './views/training.js';
@@ -77,6 +78,7 @@ const ACTIONS = {
     const t = today();
     await saveSettings({ startDate: t, createdAt: new Date().toISOString() });
     for (const h of defaultHabits(t)) await save('habits', h);
+    await seedPlan();
     requestPersist();
     render();
     toast('Startwerte gesetzt. Passe sie unter Woche → Routine an.', null, null, 5000);
@@ -137,6 +139,16 @@ document.addEventListener('visibilitychange', () => {
 
 // ---------- Start ----------
 
+// Trainingsplan einmal laden (auch für bestehende Daten aus v1). Danach ist alles änderbar.
+async function seedPlan() {
+  if (S.settings.planVersion === PLAN_VERSION) return false;
+  for (const w of defaultWorkouts()) {
+    if (!S.workouts.some((x) => x.id === w.id)) await save('workouts', w);
+  }
+  await saveSettings({ planVersion: PLAN_VERSION, planSince: S.settings.planSince || today() });
+  return true;
+}
+
 function requestPersist() {
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 }
@@ -155,8 +167,13 @@ function registerSW() {
 async function init() {
   try {
     await load();
-    if (S.settings.startDate) requestPersist();
+    let seeded = false;
+    if (S.settings.startDate) {
+      requestPersist();
+      seeded = await seedPlan();
+    }
     render();
+    if (seeded) toast('Dein Trainingsplan ist geladen: Lower, Upper 1, Upper 2.', null, null, 5000);
   } catch (e) {
     console.error(e);
     view.innerHTML = `<div class="empty">Die Daten konnten nicht geladen werden.<br><span class="small">${esc(e.message || String(e))}</span></div>`;

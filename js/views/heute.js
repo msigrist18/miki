@@ -97,20 +97,32 @@ function planCard(c, date) {
 
 function weekCard(c, date) {
   const ws = weekStart(date);
+  const t = today();
   const sess = M.sessionsInWeek(c, ws);
   const goal = Number(c.settings.trainingGoal) || 0;
   const todaySess = c.sessions.filter((s) => s.date === date);
-  const ov = M.trainingOverview(c, today());
-  const next = ov.items.find((w) => w.id === ov.nextId);
+  const plan = M.weekPlan(c, ws, t);
+  const plannedHere = plan.filter((p) => p.date === date && !p.done);
+  const missed = plan.filter((p) => p.missed);
+  const makeup = weekdayIdx(date) === M.MAKEUP_DAY && date === t && missed.length ? missed[0] : null;
+  const nx = M.nextTraining(c, t);
+  const missedText = missed.length ? `Verpasst: ${missed.map((m) => `${esc(m.workout.name)} (${WD_SHORT[weekdayIdx(m.date)]})`).join(', ')}` : '';
   let train;
+  const playBtn = (id) => `<button type="button" class="playbtn" data-act="train-start" data-id="${id}" aria-label="Training starten">${ICON.play}</button>`;
   if (todaySess.length) {
     train = `<div class="hrow on"><span class="tick">${ICON.check}</span><button type="button" class="hmain" data-act="goto" data-tab="training"><span class="hname">Training: ${esc(todaySess.map((s) => s.name).join(', '))}</span><span class="hsub">${sess.length}/${goal} diese Woche</span></button></div>`;
-  } else if (!ov.items.length) {
+  } else if (plannedHere.length && date <= t) {
+    const w = plannedHere[0].workout;
+    train = `<div class="hrow train-today"><span class="tick">${ICON.dumbbell}</span><button type="button" class="hmain" data-act="goto" data-tab="training"><span class="hname">${date === t ? 'Heute' : WD_SHORT[weekdayIdx(date)]}: ${esc(w.name)}</span><span class="hsub">${sess.length}/${goal} diese Woche${date === t ? ' · Mini geht immer' : ''}</span></button>${playBtn(w.id)}</div>`;
+  } else if (makeup) {
+    train = `<div class="hrow train-today"><span class="tick">${ICON.dumbbell}</span><button type="button" class="hmain" data-act="goto" data-tab="training"><span class="hname">Nachholen: ${esc(makeup.workout.name)}</span><span class="hsub">${sess.length}/${goal} diese Woche</span></button>${playBtn(makeup.workout.id)}</div>`;
+  } else if (!M.activeWorkouts(c).length) {
     train = `<div class="hrow"><span class="tick">${ICON.dumbbell}</span><button type="button" class="hmain" data-act="goto" data-tab="training"><span class="hname">Training ${sess.length}/${goal}</span><span class="hsub">Leg zuerst deine Einheiten an</span></button></div>`;
   } else {
-    train = `<div class="hrow ${sess.length >= goal ? 'on' : ''}"><span class="tick">${sess.length >= goal ? ICON.check : ICON.dumbbell}</span>
-      <button type="button" class="hmain" data-act="goto" data-tab="training"><span class="hname">Training ${sess.length}/${goal}</span><span class="hsub">${sess.length >= goal ? 'Wochenziel erreicht' : `Als Nächstes: ${esc(next ? next.name : '')}`}</span></button>
-      ${date <= today() ? `<button type="button" class="playbtn" data-act="train-start" data-id="${next ? next.id : ''}" aria-label="Training starten">${ICON.play}</button>` : ''}</div>`;
+    const done = sess.length >= goal;
+    const sub = done ? 'Wochenziel erreicht' : missedText ? `${missedText} → Sa nachholen` : nx ? `Nächstes: ${WD_SHORT[weekdayIdx(nx.date)]} ${esc(nx.workout.name)}` : '';
+    train = `<div class="hrow ${done ? 'on' : ''}"><span class="tick">${done ? ICON.check : ICON.dumbbell}</span>
+      <button type="button" class="hmain" data-act="goto" data-tab="training"><span class="hname">Training ${sess.length}/${goal}</span><span class="hsub">${sub}</span></button></div>`;
   }
   const weekly = M.habitsFor(c, date, 'woche').map((h) => {
     const n = M.weeklyHabitCount(c, h, ws);
@@ -122,6 +134,23 @@ function weekCard(c, date) {
     </div>`;
   }).join('');
   return `<section class="card"><div class="card-head"><h2>Diese Woche</h2></div>${train}${weekly}</section>`;
+}
+
+function bagCard(c) {
+  const t = today();
+  const r = M.bagReminder(c, t, new Date().getHours());
+  if (!r) return '';
+  const items = (r.workout.bag && r.workout.bag.length) ? r.workout.bag : [];
+  if (!items.length) return '';
+  const day = getDay(r.date);
+  const checked = new Set((day.bag && day.bag.checked) || []);
+  const all = items.every((_, i) => checked.has(i));
+  return `<section class="card bag ${all ? 'done' : ''}">
+    <div class="card-head"><h2>🎒 ${r.when === 'heute' ? 'Heute' : 'Morgen'}: ${esc(r.workout.name)}</h2><span class="count ${all ? 'ok' : ''}">${checked.size}/${items.length}</span></div>
+    ${all ? `<div class="hrow on"><span class="tick">${ICON.check}</span><div class="hmain"><span class="hname">Tasche gepackt</span><span class="hsub">${r.when === 'morgen' ? 'Morgen nur noch mitnehmen.' : 'Ab ins Gym.'}</span></div></div>`
+      : items.map((it, i) => `<div class="hrow ${checked.has(i) ? 'on' : ''}"><button type="button" class="tick" data-act="bag-item" data-date="${r.date}" data-i="${i}" aria-label="${esc(it)}">${ICON.check}</button><button type="button" class="hmain" data-act="bag-item" data-date="${r.date}" data-i="${i}"><span class="hname">${esc(it)}</span></button></div>`).join('')}
+    ${all ? `<div class="pad0"><button type="button" class="linkbtn" data-act="bag-reset" data-date="${r.date}">Liste nochmals ansehen</button></div>` : ''}
+  </section>`;
 }
 
 function eveningExtra(c, date) {
@@ -163,6 +192,7 @@ export function render() {
       parts.push(notice({ kind: 'warn', title: 'Nicht zweimal hintereinander', text: `${nt.date === addDays(t, -1) ? 'Gestern' : fmtDayShort(nt.date)} ausgelassen: ${items}. Heute reicht die Mini-Version.` }));
     }
   }
+  if (isToday) parts.push(bagCard(c));
   parts.push(habitCard(c, date, 'morgen', 'Morgenroutine'));
   parts.push(planCard(c, date));
   parts.push(weekCard(c, date));
@@ -284,6 +314,21 @@ export const actions = {
     rerender();
   },
   'weigh': (el) => openWeightSheet(el.dataset.date || curDate()),
+  'bag-item': async (el) => {
+    const day = getDay(el.dataset.date);
+    const set = new Set((day.bag && day.bag.checked) || []);
+    const i = Number(el.dataset.i);
+    if (set.has(i)) set.delete(i); else set.add(i);
+    day.bag = { checked: [...set] };
+    await saveDay(day);
+    rerender();
+  },
+  'bag-reset': async (el) => {
+    const day = getDay(el.dataset.date);
+    day.bag = { checked: [] };
+    await saveDay(day);
+    rerender();
+  },
   'train-start': (el) => startSession(el.dataset.id || null),
   'ev-add': () => eventSheet(),
   'ev-del': async (el) => {

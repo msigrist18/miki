@@ -1,9 +1,9 @@
 // IndexedDB: alle Daten bleiben im Browser auf diesem Gerät.
 
 const DB_NAME = 'miki-db';
-const DB_VERSION = 1;
-export const STORES = ['settings', 'habits', 'days', 'workouts', 'sessions', 'weights', 'weeks'];
-const KEYS = { settings: 'key', days: 'date', weights: 'date', weeks: 'week' };
+const DB_VERSION = 2;
+export const STORES = ['settings', 'habits', 'days', 'workouts', 'sessions', 'weights', 'weeks', 'exinfo'];
+const KEYS = { settings: 'key', days: 'date', weights: 'date', weeks: 'week', exinfo: 'key' };
 
 let dbp = null;
 

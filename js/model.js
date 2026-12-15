@@ -3,8 +3,9 @@
 
 import {
   addDays, daysBetween, weekdayIdx, weekStart, weekDays, fmtRange, fmtDayShort, fmtKg, fmtDelta,
-  WD_SHORT, pct, round2,
+  WD_SHORT, pct, round2, fmtNum,
 } from './format.js';
+import { sessionPRs, strengthIndex, fmtSet } from './progress.js';
 
 export const DEFAULT_SETTINGS = {
   name: 'Miki',
@@ -177,13 +178,85 @@ export function trainingOverview(ctx, today) {
     const lastDate = last.get(w.id) || null;
     return { ...w, lastDate, daysAgo: lastDate ? daysBetween(lastDate, today) : null };
   });
+  // Mit festen Trainingstagen: die nächste geplante Einheit. Sonst die, die am längsten her ist.
+  const planned = nextTraining(ctx, today);
+  if (planned) return { items, nextId: planned.workout.id, nextDate: planned.date };
   let next = null;
   for (const it of items) {
     if (!next) { next = it; continue; }
     if (next.lastDate == null) continue;
     if (it.lastDate == null || it.lastDate < next.lastDate) next = it;
   }
-  return { items, nextId: next ? next.id : null };
+  return { items, nextId: next ? next.id : null, nextDate: null };
+}
+
+// ---------- Feste Trainingstage ----------
+
+export const MAKEUP_DAY = 5; // Samstag: verpasstes Training nachholen
+
+export function scheduledOn(ctx, iso) {
+  const wd = weekdayIdx(iso);
+  return activeWorkouts(ctx).filter((w) => Array.isArray(w.days) && w.days.includes(wd));
+}
+
+export function hasSchedule(ctx) {
+  return activeWorkouts(ctx).some((w) => Array.isArray(w.days) && w.days.length);
+}
+
+export function sessionsOn(ctx, iso) {
+  return ctx.sessions.filter((s) => s.date === iso);
+}
+
+// Geplante Einheiten der Woche: erledigt (irgendwann in der Woche), verpasst oder offen
+export function weekPlan(ctx, ws, today) {
+  const sess = sessionsInWeek(ctx, ws);
+  const used = new Set();
+  const items = [];
+  const since = ctx.settings.planSince || ctx.settings.startDate || null;
+  for (const d of weekDays(ws)) {
+    if (since && d < since) continue; // vor dem Plan gab es nichts zu verpassen
+    for (const w of scheduledOn(ctx, d)) {
+      const done = sess.find((s) => s.workoutId === w.id && !used.has(s.id)) || null;
+      if (done) used.add(done.id);
+      items.push({ date: d, workout: w, done, missed: !done && d < today });
+    }
+  }
+  return items;
+}
+
+// Nächstes geplantes Training ab heute (heute zählt, solange noch nicht trainiert)
+export function nextTraining(ctx, today) {
+  if (!hasSchedule(ctx)) return null;
+  for (let i = 0; i < 14; i++) {
+    const d = addDays(today, i);
+    const ws = weekStart(d);
+    const plan = weekPlan(ctx, ws, today);
+    const open = plan.find((p) => p.date === d && !p.done);
+    if (open) return { date: d, workout: open.workout };
+  }
+  return null;
+}
+
+// Verpasste Einheiten dieser Woche, die am Samstag nachgeholt werden können
+export function missedThisWeek(ctx, today) {
+  return weekPlan(ctx, weekStart(today), today).filter((p) => p.missed);
+}
+
+// Packliste: morgens am Trainingstag (bis 12 Uhr) oder am Vorabend (ab 17 Uhr). Nicht am Sabbat.
+export function bagReminder(ctx, today, hour) {
+  if (isSabbath(today, ctx.settings)) return null;
+  const todayOpen = weekPlan(ctx, weekStart(today), today).filter((p) => p.date === today && !p.done);
+  const makeup = weekdayIdx(today) === MAKEUP_DAY ? missedThisWeek(ctx, today) : [];
+  if (hour < 12) {
+    const w = todayOpen[0] || makeup[0];
+    if (w) return { date: today, workout: w.workout, when: 'heute' };
+  }
+  if (hour >= 17) {
+    const tm = addDays(today, 1);
+    const tmw = scheduledOn(ctx, tm).filter((w) => !sessionsOn(ctx, tm).some((s) => s.workoutId === w.id));
+    if (tmw.length) return { date: tm, workout: tmw[0], when: 'morgen' };
+  }
+  return null;
 }
 
 export function sessionsInWeek(ctx, ws) {
@@ -335,11 +408,19 @@ export function weekSummary(ctx, ws, today) {
     change: wAvg != null && wPrevAvg != null ? round2(wAvg - wPrevAvg) : null,
   };
 
+  // Rekorde und Kraft-Index
+  const prs = [];
+  for (const se of sess) for (const p of sessionPRs(ctx.sessions, se.id)) prs.push({ ...p, date: se.date });
+  const si = strengthIndex(ctx.sessions, end < today ? end : today);
+  const siPrev = strengthIndex(ctx.sessions, addDays(ws, -1));
+  const strength = { index: si.current, prev: siPrev.current, change: si.current != null && siPrev.current != null ? Math.round((si.current - siPrev.current) * 10) / 10 : null };
+  const missed = weekPlan(ctx, ws, today).filter((p) => p.missed).map((p) => ({ date: p.date, name: p.workout.name }));
+
   const weekRec = ctx.weeks.find((w) => w.week === ws) || null;
 
   return {
     ws, end, status, days: stats, countableDays: counted.length,
-    routine, tasks, mainDays, closedDays, planDays, perHabit, doubleMisses, weekly, training, weight,
+    routine, tasks, mainDays, closedDays, planDays, perHabit, doubleMisses, weekly, training, weight, prs, strength, missed,
     quota, good: quota != null && quota >= ctx.settings.quotaGoal, quotaGoal: ctx.settings.quotaGoal,
     note: weekRec ? weekRec.note || '' : '',
   };
@@ -366,6 +447,9 @@ export function weekReport(sum, name = 'Miki') {
   L.push(`Tag abgeschlossen: ${f(sum.closedDays, sum.countableDays)} Tage`);
   L.push('');
   L.push(`Training: ${sum.training.count}/${sum.training.goal}${sum.training.names.length ? ` (${sum.training.names.join(', ')})` : ''}${sum.training.mini ? `, davon ${sum.training.mini}× Mini` : ''}`);
+  if (sum.missed && sum.missed.length) L.push(`Verpasst: ${sum.missed.map((m) => `${m.name} (${fmtDayShort(m.date)})`).join(', ')}`);
+  if (sum.prs && sum.prs.length) L.push(`Rekorde: ${sum.prs.map((p) => `${p.name} ${fmtSet(p.kg, p.reps)}`).join(', ')}`);
+  if (sum.strength && sum.strength.index != null) L.push(`Kraft-Index: ${sum.strength.index}${sum.strength.change != null ? ` (${sum.strength.change >= 0 ? '+' : '−'}${Math.abs(sum.strength.change)} zur Vorwoche)` : ''}`);
   if (sum.weight.count) {
     L.push(`Gewicht: Schnitt ${fmtKg(sum.weight.avg)} kg aus ${sum.weight.count} Messungen${sum.weight.change != null ? ` (Vorwoche ${fmtKg(sum.weight.prevAvg)}, ${fmtDelta(sum.weight.change, 2)} kg)` : ''}`);
   } else {
